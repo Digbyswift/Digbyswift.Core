@@ -1,6 +1,7 @@
 using System.Net;
 using System.Web;
 using Digbyswift.Core.Constants;
+using Digbyswift.Core.Exceptions;
 using Digbyswift.Core.Extensions;
 using Digbyswift.Core.Extensions.Validation;
 using Digbyswift.Core.Http.Constants;
@@ -13,7 +14,8 @@ namespace Digbyswift.Core.Http.Extensions;
 
 public static class HttpRequestExtensions
 {
-    private static readonly string[] _imageExtensions = [".png", ".jpg", ".jpeg"];
+    private static readonly string[] _jpegPngExtensions = [".png", ".jpg", ".jpeg"];
+    private static readonly string[] _webImageExtensions = [".gif", ".webp", .. _jpegPngExtensions];
 
     #region Uri/Url
 
@@ -316,12 +318,74 @@ public static class HttpRequestExtensions
     {
         var path = request.Path.ToString();
 
-        return _imageExtensions.Any(x => path.EndsWith(x, StringComparison.OrdinalIgnoreCase));
+        return _jpegPngExtensions.Any(path.EndsWithIgnoreCase);
+    }
+
+    /// <summary>
+    /// Returns true if the path ends in .gif, .jpg, .jpeg, .png or .webp.
+    /// </summary>
+    public static bool IsWebImage(this HttpRequest request)
+    {
+        var path = request.Path.ToString();
+
+        return _webImageExtensions.Any(path.EndsWithIgnoreCase);
     }
 
     public static bool IsSvg(this HttpRequest request)
     {
-        return request.Path.Value.EndsWith(".svg", StringComparison.OrdinalIgnoreCase);
+        return request.Path.ToString().EndsWithIgnoreCase(".svg");
+    }
+
+    /// <summary>
+    /// Returns the encoded request path and query with the key added or replaced.
+    /// </summary>
+    public static string PathAndQueryWithKey(this HttpRequest request, string key, object value)
+    {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(key);
+#else
+        if (key == null)
+            throw new ArgumentNullException(nameof(key));
+#endif
+        if (String.IsNullOrWhiteSpace(key))
+            throw new ArgumentEmptyException(nameof(key));
+
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(request);
+#else
+        if (request == null)
+            throw new ArgumentNullException(nameof(request));
+#endif
+
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(value);
+#else
+        if (value == null)
+            throw new ArgumentNullException(nameof(value));
+#endif
+
+        var path = request.PathBase.Add(request.Path).ToUriComponent();
+        var queryString = request.QueryString;
+        var query = queryString.ToUriComponent();
+        var replacement = QueryString.Create(key, value.ToString() ?? String.Empty);
+        if (query.Length <= 1)
+            return String.Concat(path, replacement.Value);
+
+        // Keep the original encoding of parameters that do not match.
+        var parameters = new List<string>(query[1..].Split('&'));
+        var removed = parameters.RemoveAll(parameter =>
+        {
+            var separator = parameter.IndexOf('=');
+            var name = separator < 0 ? parameter : parameter[..separator];
+            return parameter.Length > 0 && String.Equals(WebUtility.UrlDecode(name), key, StringComparison.OrdinalIgnoreCase);
+        });
+
+        if (removed == 0)
+            return String.Concat(path, queryString.Add(replacement).ToUriComponent());
+
+        return parameters.Count == 0
+            ? String.Concat(path, replacement.Value)
+            : String.Concat(path, replacement.Value, "&", String.Join('&', parameters));
     }
 
     public static string PathAndQueryReplaceValueOfKey(this HttpRequest request, string replaceKey, object value)
@@ -352,7 +416,16 @@ public static class HttpRequestExtensions
 
     public static string PathAndQueryWithoutKey(this HttpRequest request, string excludeKey)
     {
-        if (String.IsNullOrWhiteSpace(excludeKey) || !request.Query.ContainsKey(excludeKey))
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(excludeKey);
+#else
+        if (excludeKey == null)
+            throw new ArgumentNullException(nameof(excludeKey));
+#endif
+        if (String.IsNullOrWhiteSpace(excludeKey))
+            throw new ArgumentEmptyException(nameof(excludeKey));
+
+        if (!request.Query.ContainsKey(excludeKey))
         {
             return request.QueryString.HasValue
                 ? $"{request.Path}{request.QueryString}"
@@ -395,6 +468,25 @@ public static class HttpRequestExtensions
         return newQueryString.Count > 0
             ? $"{request.Path}?{newQueryString}"
             : request.Path;
+    }
+
+    public static string PathAndQueryWithOnlyKey(this HttpRequest request, string key, string? defaultValue)
+    {
+#if NET8_0_OR_GREATER
+        ArgumentNullException.ThrowIfNull(key);
+#else
+        if (key == null)
+            throw new ArgumentNullException(nameof(key));
+#endif
+        if (String.IsNullOrWhiteSpace(key))
+            throw new ArgumentEmptyException(nameof(key));
+
+        if (request.Query.TryGetValue(key, out var value))
+            return QueryString.Create(value.Select(item => new KeyValuePair<string, string>(key, item ?? String.Empty))).ToUriComponent();
+
+        return !String.IsNullOrWhiteSpace(defaultValue)
+            ? QueryString.Create(key, defaultValue).ToUriComponent()
+            : String.Empty;
     }
 
     public static string PathAndQueryKeyOnly(this HttpRequest request, string key, string? defaultValue)

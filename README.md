@@ -3,7 +3,7 @@
 [![NuGet version (Digbyswift.Core)](https://img.shields.io/nuget/v/Digbyswift.Core.svg)](https://www.nuget.org/packages/Digbyswift.Core/)
 [![Build and publish package](https://github.com/Digbyswift/Digbyswift.Core/actions/workflows/dotnet-build-publish.yml/badge.svg)](https://github.com/Digbyswift/Digbyswift.Core/actions/workflows/dotnet-build-publish.yml)
 
-A library of general-use classes and extensions for everyday .NET coding.
+A library of general-use classes and extensions for everyday .NET coding. Supports .NET Framework 4.8, .NET 8.0 and .NET Standard 2.1.
 
 This includes:
 
@@ -77,6 +77,40 @@ This includes:
 ## Exceptions
 
 - `ArgumentEmptyException`
+
+## Patterns
+
+- `ISpecification<T>` — a contravariant interface for predicate-style rules.
+- `PipelineBase<TContext>`, `IStep<TContext>`, `PipelineContextBase` and `PipelineStatus` — sequential asynchronous pipeline steps and lifecycle hooks. Steps can return a replacement context or stop further execution using `PreventFurtherExecution`. Step exceptions propagate to the caller; the finish hook is not called on failure.
+- `TaskBase`, `ContextTaskBase<T>`, `AsyncTaskBase<T>` and `AsyncContextTaskBase` — overridable setup, process, teardown and error handling. Teardown runs only on success. By default errors are handled without rethrowing; override the handlers to report or propagate them. The asynchronous templates handle `TaskCanceledException` separately.
+
+Example:
+
+```csharp
+using Digbyswift.Core.Patterns.Spec;
+
+public sealed class PositiveNumberSpecification : ISpecification<int>
+{
+    public bool IsSatisfiedBy(int value) => value > 0;
+}
+```
+
+## Logging (.NET Standard 2.1 & .NET 8 only)
+
+`GuardedLoggerExtensions` checks `ILogger.IsEnabled` before forwarding structured log messages. Call the methods explicitly when Microsoft logging extensions are also imported to avoid ambiguous extension resolution. Arguments are still evaluated by the caller before the check.
+
+```csharp
+using Digbyswift.Core.Logging;
+using Microsoft.Extensions.Logging;
+
+public static class Example
+{
+    public static void LogCount(ILogger logger, int count)
+    {
+        GuardedLoggerExtensions.LogInformation(logger, "Count: {Count}", count);
+    }
+}
+```
 
 ## Extensions
 
@@ -212,6 +246,8 @@ This includes:
 
 ### Numeric
 
+The inclusive `Bound(min, max)` extension is available for `short`, `ushort`, `int`, `uint`, `long`, `ulong`, `double` and `decimal`. Reversed bounds throw `ArgumentException`.
+
 #### Int
 
 - `AsPercentageOf(int total)`
@@ -226,9 +262,11 @@ This includes:
 #### Double
 
 - `AsPercentageOf(double total)`
-- `Equals(double compareTo, double decimalPlaces)`
+- `Equals(double compareTo, double decimalPlaces)` (existing overload)
+- `Equals(double compareTo, ushort decimalPrecision)` (absolute difference within 10 to the power of negative precision)
 - `IsZero()`
-- `Truncate(int decimalPlaces)`
+- `Truncate(int decimalPlaces)` (existing overload)
+- `Truncate(ushort decimalPrecision)` (towards zero)
 - `ToInvariantString()`
 
 #### Short
@@ -282,15 +320,15 @@ This includes:
 
 - `Parse<T>(string value, T defaultValue = default)` (.NET 4.8 only)
 
-### HttpContent (.NET Standard 2.0 & .NET 8 only)
+### HttpContent (.NET Standard 2.1 & .NET 8 only)
 
 - `ReadAsJsonAsync<T>(JsonSerializerSettings? options = null)`
 
-### HttpContext (.NET Standard 2.0 & .NET 8 only)
+### HttpContext (.NET Standard 2.1 & .NET 8 only)
 
 - `IsAuthenticated()`
 
-### HttpRequest (.NET Standard 2.0 & .NET 8 only)
+### HttpRequest (.NET Standard 2.1 & .NET 8 only)
 
 - `AcceptsWebP()`
 - `AsForwarded()`
@@ -314,30 +352,33 @@ This includes:
 - `IsPngOrJpeg()`
 - `IsPostMethod()`
 - `IsSvg()`
+- `IsWebImage()` (GIF, JPEG, PNG and WebP)
 - `PathAndQueryKeyOnly(string key, string? defaultValue)`
-- `PathAndQueryReplaceValueOfKey(string replaceKey, object value)`
-- `PathAndQueryWithoutKey(string excludeKey)`
+- `PathAndQueryReplaceValueOfKey(string replaceKey, object value)` (existing replacement-only method)
+- `PathAndQueryWithKey(string key, object value)` (adds or replaces a key in the encoded path and query, including PathBase)
+- `PathAndQueryWithOnlyKey(string key, string? defaultValue)` (returns only the encoded query parameter, using the default when absent)
+- `PathAndQueryWithoutKey(string excludeKey)` (rejects null, empty or whitespace keys)
 - `PathAndQueryWithoutKeys(params string[] excludeKeys)`
 - `PathFileExtension()`
 - `PathHasFileExtension()`
 - `TryGetReferrer(out Uri? referringUri)`
 - `TryGetSameHostReferrer(out Uri? referringUri)`
 
-### HttpResponse (.NET Standard 2.0 & .NET 8 only)
+### HttpResponse (.NET Standard 2.1 & .NET 8 only)
 
 - `SetNoCacheHeaders()`
 
-### HttpResponseMessage (.NET Standard 2.0 & .NET 8 only)
+### HttpResponseMessage (.NET Standard 2.1 & .NET 8 only)
 
 - `IsStatusCodeSuitableForRetry()`
 
-### PathString (.NET Standard 2.0 & .NET 8 only)
+### PathString (.NET Standard 2.1 & .NET 8 only)
 
 - `SegmentAt(int index)`
 - `SegmentAtOrDefault(int index, string? defaultSegment = null)`
 - `Segments()`
 
-### Uri (.NET Standard 2.0 & .NET 8 only)
+### Uri (.NET Standard 2.1 & .NET 8 only)
 
 - `GetDomainInfo()`
 - `ToBareUri()`

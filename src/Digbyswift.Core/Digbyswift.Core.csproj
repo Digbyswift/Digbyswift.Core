@@ -7,18 +7,19 @@
 
         <!-- Nuget settings -->
         <Title>Digbyswift.Core</Title>
-        <Authors>Digbyswift Ltd</Authors>
+        <Company>Digbyswift Ltd</Company>
+        <Authors>$(Company)</Authors>
         <NeutralLanguage>en-GB</NeutralLanguage>
-        <Copyright>Copyright © Digbyswift Ltd 2026</Copyright>
+        <Copyright>Copyright © $([System.DateTime]::Now.Year) $(Company)</Copyright>
         <PackageId>Digbyswift.Core</PackageId>
         <PackageProjectUrl>https://github.com/digbyswift/Digbyswift.Core</PackageProjectUrl>
         <PackageLicenseFile>LICENSE</PackageLicenseFile>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <PackageIcon>package-icon.png</PackageIcon>
         <PackageTags>c# extensions utility</PackageTags>
-        <PackageVersion>2.8.0</PackageVersion>
-        <AssemblyVersion>2.8.0</AssemblyVersion>
-        <FileVersion>2.8.0</FileVersion>
+        <PackageVersion>2.9.0</PackageVersion>
+        <AssemblyVersion>2.9.0</AssemblyVersion>
+        <FileVersion>2.9.0</FileVersion>
         <RepositoryUrl>https://github.com/digbyswift/Digbyswift.Core</RepositoryUrl>
         <RepositoryType>git</RepositoryType>
         <IncludeSymbols>true</IncludeSymbols>

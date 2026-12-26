@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Digbyswift.Core.Constants;
 
 namespace Digbyswift.Core.Extensions;
@@ -52,6 +52,102 @@ public static class NumericExtensions
         return (proportion / total) * NumericConstants.Hundred;
     }
 
+    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    public static ushort Bound(this ushort value, ushort min, ushort max)
+    {
+        if (min > max)
+            throw new ArgumentException("Minimum must not exceed maximum", nameof(min));
+
+        if (value < min)
+            return min;
+
+        return value > max ? max : value;
+    }
+
+    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    public static short Bound(this short value, short min, short max)
+    {
+        if (min > max)
+            throw new ArgumentException("Minimum must not exceed maximum", nameof(min));
+
+        if (value < min)
+            return min;
+
+        return value > max ? max : value;
+    }
+
+    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    public static uint Bound(this uint value, uint min, uint max)
+    {
+        if (min > max)
+            throw new ArgumentException("Minimum must not exceed maximum", nameof(min));
+
+        if (value < min)
+            return min;
+
+        return value > max ? max : value;
+    }
+
+    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    public static int Bound(this int value, int min, int max)
+    {
+        if (min > max)
+            throw new ArgumentException("Minimum must not exceed maximum", nameof(min));
+
+        if (value < min)
+            return min;
+
+        return value > max ? max : value;
+    }
+
+    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    public static ulong Bound(this ulong value, ulong min, ulong max)
+    {
+        if (min > max)
+            throw new ArgumentException("Minimum must not exceed maximum", nameof(min));
+
+        if (value < min)
+            return min;
+
+        return value > max ? max : value;
+    }
+
+    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    public static long Bound(this long value, long min, long max)
+    {
+        if (min > max)
+            throw new ArgumentException("Minimum must not exceed maximum", nameof(min));
+
+        if (value < min)
+            return min;
+
+        return value > max ? max : value;
+    }
+
+    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    public static double Bound(this double value, double min, double max)
+    {
+        if (min > max)
+            throw new ArgumentException("Minimum must not exceed maximum", nameof(min));
+
+        if (value < min)
+            return min;
+
+        return value > max ? max : value;
+    }
+
+    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    public static decimal Bound(this decimal value, decimal min, decimal max)
+    {
+        if (min > max)
+            throw new ArgumentException("Minimum must not exceed maximum", nameof(min));
+
+        if (value < min)
+            return min;
+
+        return value > max ? max : value;
+    }
+
     /// <summary>
     /// Determines the equality of two values based on decimal precision.
     /// </summary>
@@ -70,6 +166,20 @@ public static class NumericExtensions
             throw new ArgumentException("Decimal places must be a whole number", nameof(decimalPlaces));
 
         var redundancy = 1 / Math.Pow(10, roundedDecimalPlaces);
+
+        return Math.Abs(value - compareTo) <= redundancy;
+    }
+
+    /// <summary>
+    /// Determines the equality of two values based on decimal precision (number of decimal places).
+    /// </summary>
+    /// <example>
+    /// <para>123 and 123.5 are equal to zero places but not 1 decimal place.</para>
+    /// <para>123.534 and 123.578 are equal to zero and one place but not 2 decimal places.</para>
+    /// </example>
+    public static bool Equals(this double value, double compareTo, ushort decimalPrecision)
+    {
+        var redundancy = 1 / Math.Pow(10, decimalPrecision);
 
         return Math.Abs(value - compareTo) <= redundancy;
     }
@@ -94,7 +204,28 @@ public static class NumericExtensions
         if (Double.IsInfinity(divisor))
             return value;
 
-        return Math.Truncate(value * divisor) / divisor;
+        var scaled = value * divisor;
+        return Double.IsInfinity(scaled) ? value : Math.Truncate(scaled) / divisor;
+    }
+
+    /// <summary>
+    /// <para>Takes a double and truncates the decimal part.</para>
+    /// <para>This should not be used in calculations unless the precision of output is
+    /// not critical. This is because since the storage of a double is non-precise and
+    /// so usage in a calculation will result in inaccurate results.</para>
+    /// </summary>
+    /// <example>Truncating 123.889078 to 2 decimal places will return 123.88.</example>
+    public static double Truncate(this double value, ushort decimalPrecision)
+    {
+        if (Double.IsNaN(value) || Double.IsInfinity(value))
+            return value;
+
+        var divisor = Math.Pow(10, decimalPrecision);
+        if (Double.IsInfinity(divisor))
+            return value;
+
+        var scaled = value * divisor;
+        return Double.IsInfinity(scaled) ? value : Math.Truncate(scaled) / divisor;
     }
 
     /// <summary>
