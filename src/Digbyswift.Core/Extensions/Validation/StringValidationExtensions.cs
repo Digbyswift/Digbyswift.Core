@@ -1,4 +1,4 @@
-﻿using Digbyswift.Core.Constants;
+using Digbyswift.Core.Constants;
 using Newtonsoft.Json.Linq;
 using Regex = Digbyswift.Core.RegularExpressions.Regex;
 
@@ -38,38 +38,6 @@ public static class StringValidationExtensions
         return Regex.ContainsUrl.Value.IsMatch(value);
     }
 
-    public static bool IsIPv4(this string value)
-    {
-        if (String.IsNullOrWhiteSpace(value))
-            return false;
-
-        return Regex.IsIPv4.Value.IsMatch(value);
-    }
-
-    public static bool ContainsIPv4(this string value)
-    {
-        if (String.IsNullOrWhiteSpace(value))
-            return false;
-
-        return Regex.ContainsIPv4.Value.IsMatch(value);
-    }
-
-    public static bool IsIPv6(this string value)
-    {
-        if (String.IsNullOrWhiteSpace(value))
-            return false;
-
-        return Regex.IsIPv6.Value.IsMatch(value);
-    }
-
-    public static bool ContainsIPv6(this string value)
-    {
-        if (String.IsNullOrWhiteSpace(value))
-            return false;
-
-        return Regex.ContainsIPv6.Value.IsMatch(value);
-    }
-
     public static bool IsWholeNumber(this string value)
     {
         if (String.IsNullOrWhiteSpace(value))
@@ -104,36 +72,6 @@ public static class StringValidationExtensions
         }
 
         throw new ArgumentOutOfRangeException(nameof(matchType));
-    }
-
-    public static bool IsUkTelephone(this string value)
-    {
-        if (String.IsNullOrWhiteSpace(value))
-            return false;
-
-        return Regex.IsUkPhoneNumber.Value.IsMatch(value);
-    }
-
-    public static bool ContainsUkTelephone(this string value)
-    {
-        if (String.IsNullOrWhiteSpace(value))
-            return false;
-
-        return Regex.ContainsUkPhoneNumber.Value.IsMatch(value);
-    }
-
-    /// <summary>
-    /// Checks whether the string parameter starts with 07, 447 or +447.
-    /// </summary>
-    public static bool HasUkMobileNumberPrefix(this string value)
-    {
-        if (String.IsNullOrWhiteSpace(value))
-            return false;
-
-        if (!Char.IsNumber(value[0]) && value[0] != CharConstants.Plus)
-            return false;
-
-        return value.StartsWith("07") || value.StartsWith("447") || value.StartsWith("+447");
     }
 
     /// <summary>

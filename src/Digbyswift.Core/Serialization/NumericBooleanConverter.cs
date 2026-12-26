@@ -1,8 +1,12 @@
-﻿using Digbyswift.Core.Constants;
+using System.Globalization;
+using Digbyswift.Core.Constants;
 using Newtonsoft.Json;
 
 namespace Digbyswift.Core.Serialization;
 
+/// <summary>
+/// Converts booleans to and from numeric JSON values.
+/// </summary>
 public class NumericBooleanConverter : JsonConverter
 {
 #if NET48
@@ -27,6 +31,11 @@ public class NumericBooleanConverter : JsonConverter
     public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
 #endif
     {
+        if (reader.TokenType == JsonToken.Integer)
+        {
+            return Convert.ToString(reader.Value, CultureInfo.InvariantCulture) == StringConstants.One;
+        }
+
         return reader.Value?.Equals(StringConstants.One);
     }
 

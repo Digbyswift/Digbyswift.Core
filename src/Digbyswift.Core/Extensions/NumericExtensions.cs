@@ -52,7 +52,9 @@ public static class NumericExtensions
         return (proportion / total) * NumericConstants.Hundred;
     }
 
-    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    /// <summary>
+    /// Restricts the value to the inclusive minimum and maximum.
+    /// </summary>
     public static ushort Bound(this ushort value, ushort min, ushort max)
     {
         if (min > max)
@@ -64,7 +66,9 @@ public static class NumericExtensions
         return value > max ? max : value;
     }
 
-    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    /// <summary>
+    /// Restricts the value to the inclusive minimum and maximum.
+    /// </summary>
     public static short Bound(this short value, short min, short max)
     {
         if (min > max)
@@ -76,7 +80,9 @@ public static class NumericExtensions
         return value > max ? max : value;
     }
 
-    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    /// <summary>
+    /// Restricts the value to the inclusive minimum and maximum.
+    /// </summary>
     public static uint Bound(this uint value, uint min, uint max)
     {
         if (min > max)
@@ -88,7 +94,9 @@ public static class NumericExtensions
         return value > max ? max : value;
     }
 
-    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    /// <summary>
+    /// Restricts the value to the inclusive minimum and maximum.
+    /// </summary>
     public static int Bound(this int value, int min, int max)
     {
         if (min > max)
@@ -100,7 +108,9 @@ public static class NumericExtensions
         return value > max ? max : value;
     }
 
-    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    /// <summary>
+    /// Restricts the value to the inclusive minimum and maximum.
+    /// </summary>
     public static ulong Bound(this ulong value, ulong min, ulong max)
     {
         if (min > max)
@@ -112,7 +122,9 @@ public static class NumericExtensions
         return value > max ? max : value;
     }
 
-    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    /// <summary>
+    /// Restricts the value to the inclusive minimum and maximum.
+    /// </summary>
     public static long Bound(this long value, long min, long max)
     {
         if (min > max)
@@ -124,7 +136,9 @@ public static class NumericExtensions
         return value > max ? max : value;
     }
 
-    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    /// <summary>
+    /// Restricts the value to the inclusive minimum and maximum.
+    /// </summary>
     public static double Bound(this double value, double min, double max)
     {
         if (min > max)
@@ -136,7 +150,9 @@ public static class NumericExtensions
         return value > max ? max : value;
     }
 
-    /// <summary>Restricts the value to the inclusive minimum and maximum.</summary>
+    /// <summary>
+    /// Restricts the value to the inclusive minimum and maximum.
+    /// </summary>
     public static decimal Bound(this decimal value, decimal min, decimal max)
     {
         if (min > max)

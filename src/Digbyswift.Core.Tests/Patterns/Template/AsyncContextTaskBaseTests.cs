@@ -6,43 +6,68 @@ namespace Digbyswift.Core.Tests.Patterns.Template;
 [TestFixture]
 public class AsyncContextTaskBaseTests
 {
-    [TestCase(false, false)]
-    [TestCase(true, false)]
-    [TestCase(false, true)]
-    public async Task RunAsync_ExecutesExpectedHooks_WhenProcessingSucceedsOrFails(bool fails, bool cancels)
+    [TestCase("", false, "setup,process,teardown")]
+    [TestCase("setup", false, "setup,teardown,error")]
+    [TestCase("process", false, "setup,process,teardown,error")]
+    [TestCase("cancel", false, "setup,process,teardown,cancel")]
+    [TestCase("", true, "setup,process,teardown,error")]
+    [TestCase("process", true, "setup,process,teardown,error")]
+    [TestCase("cancel", true, "setup,process,teardown,error")]
+    public async Task RunAsync_ExecutesExpectedHooks_WhenLifecycleCompletesOrFails(string failure, bool teardownFails, string expected)
     {
         // Arrange
         var events = new List<string>();
-        var task = new TestTask(events, fails, cancels);
+        var task = new TestTask(events, failure, teardownFails);
 
         // Act
         await task.ExecuteAsync();
 
         // Assert
-        var expected = fails ? new[] { "setup", "process", "error" } : new[] { "setup", "process", "teardown" };
-        if (cancels)
-            expected = new[] { "setup", "process", "cancel" };
-        Assert.That(events, Is.EqualTo(expected));
+        Assert.That(events, Is.EqualTo(expected.Split(',')));
     }
 
-    private sealed class TestTask(List<string> events, bool fails, bool cancels) : AsyncContextTaskBase
+    [Test]
+    public async Task RunAsync_ReportsCallerToken_WhenCanceledBeforeSetup()
     {
+        // Arrange
+        var token = new CancellationToken(canceled: true);
+        var events = new List<string>();
+        var task = new TestTask(events, String.Empty, teardownFails: false);
+
+        // Act
+        await task.ExecuteAsync(token);
+
+        // Assert
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(task.ReportedCancellationToken, Is.EqualTo(token));
+            Assert.That(events, Is.EqualTo(new[] { "teardown", "cancel" }));
+        }
+    }
+
+    private sealed class TestTask(List<string> events, string failure, bool teardownFails) : AsyncContextTaskBase
+    {
+        public CancellationToken ReportedCancellationToken { get; private set; }
+
         private List<string> Events { get; } = events;
-        public Task ExecuteAsync() => RunAsync();
+
+        public Task ExecuteAsync(CancellationToken cancellationToken = default) => RunAsync(cancellationToken);
 
         protected override Task SetupAsync()
         {
             Events.Add("setup");
+            if (failure == "setup")
+                throw new InvalidOperationException();
             return Task.CompletedTask;
         }
 
         protected override Task ProcessAsync()
         {
             Events.Add("process");
-            if (cancels)
+            if (failure == "cancel")
                 throw new TaskCanceledException();
 
-            if (fails)
+            if (failure == "process")
                 throw new InvalidOperationException();
             return Task.CompletedTask;
         }
@@ -50,6 +75,8 @@ public class AsyncContextTaskBaseTests
         protected override Task TeardownAsync()
         {
             Events.Add("teardown");
+            if (teardownFails)
+                throw new InvalidOperationException();
             return Task.CompletedTask;
         }
 
@@ -62,6 +89,7 @@ public class AsyncContextTaskBaseTests
         protected override Task HandleTaskCancelledErrorAsync(TaskCanceledException ex)
         {
             Events.Add("cancel");
+            ReportedCancellationToken = ex.CancellationToken;
             return Task.CompletedTask;
         }
     }

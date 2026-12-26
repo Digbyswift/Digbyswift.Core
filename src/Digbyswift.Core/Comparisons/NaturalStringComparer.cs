@@ -1,4 +1,4 @@
-﻿#pragma warning disable SA1402
+#pragma warning disable SA1402
 #if NET5_0_OR_GREATER || NETSTANDARD2_1
 using System.Globalization;
 #elif NET48
@@ -45,9 +45,7 @@ public class NaturalStringComparer : IComparer<string>
             // If they're both numbers, compare the value
             if (xSegments.CurrentIsNumber && ySegments.CurrentIsNumber)
             {
-                var xValue = Int64.Parse(xSegments.Current, NumberStyles.Any, CultureInfo.InvariantCulture);
-                var yValue = Int64.Parse(ySegments.Current, NumberStyles.Any, CultureInfo.InvariantCulture);
-                cmp = xValue.CompareTo(yValue);
+                cmp = CompareDigitRuns(xSegments.Current, ySegments.Current);
                 if (cmp != 0)
                 {
                     return cmp;
@@ -66,7 +64,7 @@ public class NaturalStringComparer : IComparer<string>
                 return 1;
             }
 
-            // OK, neither are number, compare the segments as text
+            // Compare text segments and break ties between equal numeric values.
             cmp = xSegments.Current.CompareTo(ySegments.Current, _comparison);
             if (cmp != 0)
                 return cmp;
@@ -87,6 +85,34 @@ public class NaturalStringComparer : IComparer<string>
     }
 
     private static StringSegmentEnumerator Segments(string s) => new(s);
+
+    private static int CompareDigitRuns(ReadOnlySpan<char> x, ReadOnlySpan<char> y)
+    {
+        x = TrimLeadingZeroes(x);
+        y = TrimLeadingZeroes(y);
+
+        var lengthComparison = x.Length.CompareTo(y.Length);
+        if (lengthComparison != 0)
+            return lengthComparison;
+
+        for (var i = 0; i < x.Length; i++)
+        {
+            var digitComparison = CharUnicodeInfo.GetDecimalDigitValue(x[i]).CompareTo(CharUnicodeInfo.GetDecimalDigitValue(y[i]));
+            if (digitComparison != 0)
+                return digitComparison;
+        }
+
+        return 0;
+    }
+
+    private static ReadOnlySpan<char> TrimLeadingZeroes(ReadOnlySpan<char> digits)
+    {
+        var start = 0;
+        while (start < digits.Length && CharUnicodeInfo.GetDecimalDigitValue(digits[start]) == 0)
+            start++;
+
+        return digits[start..];
+    }
 
     private struct StringSegmentEnumerator
     {

@@ -14,10 +14,9 @@ This includes:
 - `Option<T>`
 - `Result<T>`
 - `Result<T, TEnum>`
-- `SystemTime`
 - `ShortGuid` (Based upon the work of https://github.com/damon-e-drake/short-guid)
 - `IsoCountry`
-- `IsoCountryCollection`
+- `IsoCountryCollection.Items` exposes an immutable catalog of ISO countries.
 - `ForwardedHttpRequest`
 
 ## Constants
@@ -33,7 +32,6 @@ This includes:
 ## Regular expressions
 
 - Email
-- UkPhoneNumber
 - AlphaNumeric
 - Numeric
 - Decimal
@@ -41,8 +39,6 @@ This includes:
 - Url
 - Guid
 - Markup
-- IPv4
-- IPv6
 - FileExtension
 - IsoRegionalLanguage
 - HexColour
@@ -58,7 +54,7 @@ This includes:
 ## Comparers
 
 - `DateTimeComparer`
-- `NaturalStringComparer`
+- `NaturalStringComparer` orders digit runs by numeric value without an integer size limit on .NET 8 and .NET Standard 2.1.
 
 ## Enums
 
@@ -68,7 +64,7 @@ This includes:
 
 ## Serialization
 
-- `NumericBooleanConverter`
+- `NumericBooleanConverter` writes booleans as JSON integers (`1` or `0`) and reads both integer `1` and the string `"1"` as `true`.
 
 ## IO
 
@@ -81,8 +77,8 @@ This includes:
 ## Patterns
 
 - `ISpecification<T>` — a contravariant interface for predicate-style rules.
-- `PipelineBase<TContext>`, `IStep<TContext>`, `PipelineContextBase` and `PipelineStatus` — sequential asynchronous pipeline steps and lifecycle hooks. Steps can return a replacement context or stop further execution using `PreventFurtherExecution`. Step exceptions propagate to the caller; the finish hook is not called on failure.
-- `TaskBase`, `ContextTaskBase<T>`, `AsyncTaskBase<T>` and `AsyncContextTaskBase` — overridable setup, process, teardown and error handling. Teardown runs only on success. By default errors are handled without rethrowing; override the handlers to report or propagate them. The asynchronous templates handle `TaskCanceledException` separately.
+- `PipelineBase<TContext>`, `IStep<TContext>`, `PipelineContextBase` and `PipelineStatus` — sequential asynchronous steps with lifecycle hooks. Steps can return a replacement context or stop further execution with `PreventFurtherExecution`. Pass a token to `ProcessAsync(context, cancellationToken)` to cancel between steps. Implement `ICancelableStep<TContext>` to receive that token during a step. Cancellation after the pipeline starts sets the current context status to `Aborted` and propagates to the caller. Step failures and cancellation skip the finish hook.
+- `TaskBase`, `ContextTaskBase<T>`, `AsyncTaskBase<T>` and `AsyncContextTaskBase` — overridable setup, process, teardown and error handling. Teardown always runs and must handle partial setup. A failed run invokes one handler after teardown. If execution and teardown both fail, the error handler receives both exceptions in an `AggregateException`. The asynchronous templates route a lone cancellation to the cancellation handler. When an `OperationCanceledException` is converted after the run token is canceled, the handler can read that token from `TaskCanceledException.CancellationToken` on all targets. Override the token-aware setup and process hooks to observe cancellation during those operations. The default handlers return without rethrowing.
 
 Example:
 
@@ -128,8 +124,7 @@ public static class Example
 - `FindIndexes<T>(Func<T, bool> predicate)`
 - `FindLastIndex<T>(Func<T, bool> predicate)`
 - `IsEmpty<T>()`
-- `MaxOrDefault<T>()`
-- `MinOrDefault<T>()`
+- `MaxOrDefault<T>()` and `MinOrDefault<T>()` enumerate the source once and return `default(T)` when it is empty.
 - `None<T>(Func<T, bool> func)`
 - `NotContains<T>(T item)`
 - `SkipLast<T>()`
@@ -151,9 +146,8 @@ public static class Example
 
 ### NameValueCollection
 
-- `CopyTo(IDictionary<string, string?> dict)`
-- `Dictionary<string, string?> ToDictionary()`
-- `ToQueryString()`
+- `CopyTo(IDictionary<string, string[]> dict)` and `ToDictionary()` preserve every value in an array for each named key. Keys without values map to an empty array. Null keys are skipped.
+- `ToQueryString()` URL-encodes each key and value and emits one pair per value. The result has no leading `?` and is `null` for an empty collection.
 
 ### String
 
@@ -192,26 +186,19 @@ public static class Example
 ### String validation
 
 - `ContainsEmail()`
-- `ContainsIPv4()`
-- `ContainsIPv6()`
 - `ContainsMarkup()`
-- `ContainsUkTelephone()`
 - `ContainsUrl()`
 - `HasFileExtension()`
 - `HasFileExtension(int minLength, int maxLength = Int32.MaxValue)`
-- `HasUkMobileNumberPrefix()`
 - `IsAlphaNumeric()`
 - `IsEmail()`
 - `IsHexColor()`
 - `IsIsoRegionalLanguage()`
-- `IsIPv4()`
-- `IsIPv6()`
 - `IsJson()`
 - `IsMarkup()`
 - `IsNumeric(NumericMatchType matchType = NumericMatchType.Any)`
 - `IsUrl()`
 - `IsWholeNumber()`
-- `IsUkTelephone()`
 
 ### String compression
 
@@ -236,8 +223,10 @@ public static class Example
 - `SubtractYears(int years)`
 - `ToInvariantString()`
 - `ToSortableString()`
-- `ToUnixTimeSeconds()`
+- `ToUnixTimeSeconds()` rounds down to whole Unix seconds. Local values are converted to UTC, and unspecified values are interpreted as UTC.
 - `TruncateTime(TimePrecision precision)`
+
+`Age()`, `AgeNextBirthday()`, and `DaysUntil()` use the current local date. For code migrating from `SystemTime`, use the built-in `DateTime` clock or inject `TimeProvider` where a controllable clock is needed.
 
 ### Guid
 
@@ -293,10 +282,10 @@ The inclusive `Bound(min, max)` extension is available for `short`, `ushort`, `i
 
 #### RSA
 
-- `RSAEncrypt()`
 - `RSAEncrypt(string publicKeyXml)`
-- `RSADecrypt()`
 - `RSADecrypt(string privateKeyXml)`
+
+Both overloads use OAEP-SHA256 padding and XML keys.
 
 #### SHA
 
@@ -320,9 +309,9 @@ The inclusive `Bound(min, max)` extension is available for `short`, `ushort`, `i
 
 - `Parse<T>(string value, T defaultValue = default)` (.NET 4.8 only)
 
-### HttpContent (.NET Standard 2.1 & .NET 8 only)
+### HttpContent migration
 
-- `ReadAsJsonAsync<T>(JsonSerializerSettings? options = null)`
+Use `ReadFromJsonAsync<T>()` from `System.Net.Http.Json` in .NET 8 applications. .NET Standard 2.1 libraries can reference a compatible version of the `System.Net.Http.Json` package. Applications that need Newtonsoft.Json settings or converters can deserialize with Newtonsoft.Json directly.
 
 ### HttpContext (.NET Standard 2.1 & .NET 8 only)
 
@@ -332,16 +321,13 @@ The inclusive `Bound(min, max)` extension is available for `short`, `ushort`, `i
 
 - `AcceptsWebP()`
 - `AsForwarded()`
-- `GetAbsoluteBaseUri()`
-- `GetAbsoluteBaseUrl()`
-- `GetAbsoluteUri()`
-- `GetAbsoluteUrl()`
+- `GetAbsoluteBaseUri()` and `GetAbsoluteBaseUrl()` return the request origin, including the port.
+- `GetAbsoluteUri()` and `GetAbsoluteUrl()` include the port, `PathBase`, path, and query. The URL string is encoded.
 - `GetClientIp()`
-- `GetDomainInfo()`
 - `GetRawReferrer()`
 - `GetReferrer()`
-- `GetSameHostReferrer(bool allowSubDomains = false)`
-- `GetSameHostReferrerOrDefault(bool allowSubDomains = false, string? defaultReferrer = null)`
+- `GetSameHostReferrer()`
+- `GetSameHostReferrerOrDefault(string? defaultReferrer = null)`
 - `GetUserAgent()`
 - `HasReferrer()`
 - `HasUserAgent(string? specificUserAgent = null)`
@@ -353,16 +339,16 @@ The inclusive `Bound(min, max)` extension is available for `short`, `ushort`, `i
 - `IsPostMethod()`
 - `IsSvg()`
 - `IsWebImage()` (GIF, JPEG, PNG and WebP)
-- `PathAndQueryKeyOnly(string key, string? defaultValue)`
-- `PathAndQueryReplaceValueOfKey(string replaceKey, object value)` (existing replacement-only method)
-- `PathAndQueryWithKey(string key, object value)` (adds or replaces a key in the encoded path and query, including PathBase)
-- `PathAndQueryWithOnlyKey(string key, string? defaultValue)` (returns only the encoded query parameter, using the default when absent)
-- `PathAndQueryWithoutKey(string excludeKey)` (rejects null, empty or whitespace keys)
-- `PathAndQueryWithoutKeys(params string[] excludeKeys)`
+- `PathAndQueryReplaceValueOfKey(string replaceKey, object value)` replaces all values for an existing key.
+- `PathAndQueryWithKey(string key, object value)` adds a missing key or replaces all values for an existing key.
+- `PathAndQueryWithoutKey(string excludeKey)` and `PathAndQueryWithoutKeys(params string[] excludeKeys)` remove all values for the specified keys.
+- `PathAndQueryKeyOnly(string key, string? defaultValue)` and `PathAndQueryWithOnlyKey(string key, string? defaultValue)` return only the named query parameter, with repeated values encoded separately. They use the default when the key is absent.
 - `PathFileExtension()`
 - `PathHasFileExtension()`
 - `TryGetReferrer(out Uri? referringUri)`
 - `TryGetSameHostReferrer(out Uri? referringUri)`
+
+The add, replace, and remove helpers include `PathBase` in the encoded path. They match decoded query keys case-insensitively and preserve the order and encoding of untouched query parameters.
 
 ### HttpResponse (.NET Standard 2.1 & .NET 8 only)
 
@@ -370,7 +356,7 @@ The inclusive `Bound(min, max)` extension is available for `short`, `ushort`, `i
 
 ### HttpResponseMessage (.NET Standard 2.1 & .NET 8 only)
 
-- `IsStatusCodeSuitableForRetry()`
+- `IsStatusCodeSuitableForRetry()` checks the read-only `StatusCodesRequiringRetries` list.
 
 ### PathString (.NET Standard 2.1 & .NET 8 only)
 
@@ -380,10 +366,11 @@ The inclusive `Bound(min, max)` extension is available for `short`, `ushort`, `i
 
 ### Uri (.NET Standard 2.1 & .NET 8 only)
 
-- `GetDomainInfo()`
 - `ToBareUri()`
 - `ToBareUrl()`
 - `ToBaseUri()`
+
+For registrable-domain lookup or referrer matching across subdomains, add [Nager.PublicSuffix](https://www.nuget.org/packages/Nager.PublicSuffix/) directly to your application. When migrating from `GetDomainInfo()` or `allowSubDomains: true`, configure a `DomainParser` in the application and compare the parsed registrable domains. See the [Nager.PublicSuffix usage guide](https://github.com/nager/Nager.PublicSuffix).
 
 ### Third-party
 

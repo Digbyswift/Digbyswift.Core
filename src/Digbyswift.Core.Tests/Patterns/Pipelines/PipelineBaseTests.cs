@@ -138,6 +138,80 @@ public class PipelineBaseTests
 #endif
     }
 
+    [Test]
+    public void ProcessAsync_ThrowsBeforeStarting_WhenTokenIsAlreadyCanceled()
+    {
+        // Arrange
+        var pipeline = new TestPipeline();
+        var context = new TestContext();
+        var token = new CancellationToken(canceled: true);
+
+        // Act and assert
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(async () => await pipeline.ProcessAsync(context, token), Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(pipeline.Events, Is.Empty);
+            Assert.That(context.PipelineStatus, Is.EqualTo(PipelineStatus.None));
+        }
+    }
+
+    [Test]
+    public async Task ProcessAsync_AbortsAndSkipsFollowingSteps_WhenStepObservesCancellation()
+    {
+        // Arrange
+        using var cancellation = new CancellationTokenSource();
+        var pipeline = new TestPipeline();
+        var context = new TestContext();
+        var step = Substitute.For<ICancelableStep<TestContext>>();
+        var next = Substitute.For<IStep<TestContext>>();
+        step.ExecuteAsync(context, cancellation.Token).Returns(_ =>
+        {
+            cancellation.Cancel();
+            return Task.FromCanceled<TestContext>(cancellation.Token);
+        });
+        pipeline.Register(step).Register(next);
+
+        // Act and assert
+        using (Assert.EnterMultipleScope())
+        {
+            await Assert.ThatAsync(async () => await pipeline.ProcessAsync(context, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(context.PipelineStatus, Is.EqualTo(PipelineStatus.Aborted));
+            Assert.That(pipeline.Events, Is.EqualTo(new[] { "start", "step-start" }));
+        }
+
+        await step.Received(1).ExecuteAsync(context, cancellation.Token);
+        await step.DidNotReceive().ExecuteAsync(Arg.Any<TestContext>());
+        await next.DidNotReceive().ExecuteAsync(Arg.Any<TestContext>());
+    }
+
+    [Test]
+    public async Task ProcessAsync_StopsBeforeNextStep_WhenLegacyStepReturnsAfterCancellation()
+    {
+        // Arrange
+        using var cancellation = new CancellationTokenSource();
+        var pipeline = new TestPipeline();
+        var context = new TestContext();
+        var replacement = new TestContext();
+        var step = Substitute.For<IStep<TestContext>>();
+        var next = Substitute.For<IStep<TestContext>>();
+        step.ExecuteAsync(context).Returns(_ =>
+        {
+            cancellation.Cancel();
+            return Task.FromResult(replacement);
+        });
+        pipeline.Register(step).Register(next);
+
+        // Act and assert
+        using (Assert.EnterMultipleScope())
+        {
+            await Assert.ThatAsync(async () => await pipeline.ProcessAsync(context, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(replacement.PipelineStatus, Is.EqualTo(PipelineStatus.Aborted));
+            Assert.That(pipeline.Events, Does.Not.Contain("finish"));
+        }
+
+        await next.DidNotReceive().ExecuteAsync(Arg.Any<TestContext>());
+    }
+
     public sealed class TestContext : PipelineContextBase;
 
     private sealed class TestPipeline : PipelineBase<TestContext>

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Web;
 using Digbyswift.Core.Constants;
 using Digbyswift.Core.Exceptions;
 using Digbyswift.Core.Extensions;
@@ -7,8 +6,6 @@ using Digbyswift.Core.Extensions.Validation;
 using Digbyswift.Core.Http.Constants;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Net.Http.Headers;
-using Nager.PublicSuffix;
-using Nager.PublicSuffix.RuleProviders;
 
 namespace Digbyswift.Core.Http.Extensions;
 
@@ -19,34 +16,37 @@ public static class HttpRequestExtensions
 
     #region Uri/Url
 
+    /// <summary>
+    /// Returns the absolute request URI, including the port, path base, path, and query.
+    /// </summary>
     public static Uri GetAbsoluteUri(this HttpRequest request)
     {
-        return new UriBuilder
-        {
-            Scheme = request.Scheme,
-            Host = request.Host.Host,
-            Path = request.Path.ToString(),
-            Query = request.QueryString.ToString()
-        }.Uri;
+        return new Uri(request.GetAbsoluteUrl(), UriKind.Absolute);
     }
 
+    /// <summary>
+    /// Returns the encoded absolute request URL, including the port, path base, path, and query.
+    /// </summary>
     public static string GetAbsoluteUrl(this HttpRequest request)
     {
-        return request.GetAbsoluteUri().ToString();
+        var path = GetEncodedPath(request);
+        return String.Concat(GetAbsoluteAuthority(request), path.Length == 0 ? "/" : path, request.QueryString.ToUriComponent());
     }
 
+    /// <summary>
+    /// Returns the request origin as a URI, including the port.
+    /// </summary>
     public static Uri GetAbsoluteBaseUri(this HttpRequest request)
     {
-        return new UriBuilder
-        {
-            Scheme = request.Scheme,
-            Host = request.Host.Host
-        }.Uri;
+        return new Uri(request.GetAbsoluteBaseUrl(), UriKind.Absolute);
     }
 
+    /// <summary>
+    /// Returns the request origin as an encoded URL, including the port.
+    /// </summary>
     public static string GetAbsoluteBaseUrl(this HttpRequest request)
     {
-        return request.GetAbsoluteBaseUri().ToString();
+        return String.Concat(GetAbsoluteAuthority(request), "/");
     }
 
     #endregion
@@ -107,32 +107,19 @@ public static class HttpRequestExtensions
     }
 
     /// <summary>
-    /// Returns null if the referrer is different to the host.
+    /// Returns the referrer when it belongs to the request origin.
     /// </summary>
-    public static Uri? GetSameHostReferrer(this HttpRequest request, bool allowSubDomains = false)
+    public static Uri? GetSameHostReferrer(this HttpRequest request)
     {
         var referrerValue = request.Headers[HeaderNames.Referer];
         if (referrerValue.Count == 0)
             return null;
 
         var referrer = referrerValue[0];
-        if (referrer == null || !Uri.TryCreate(referrer, UriKind.RelativeOrAbsolute, out var referringUri))
+        if (!Uri.TryCreate(referrer, UriKind.RelativeOrAbsolute, out var referringUri))
             return null;
 
-        if (request.GetAbsoluteBaseUri().IsBaseOf(referringUri))
-            return referringUri;
-
-        if (!allowSubDomains)
-            return null;
-
-        var currentDomainInfo = request.GetDomainInfo();
-        var refererDomainInfo = referringUri.GetDomainInfo();
-        if (currentDomainInfo?.RegistrableDomain == null || refererDomainInfo?.RegistrableDomain == null)
-            return null;
-
-        return currentDomainInfo.RegistrableDomain.EqualsIgnoreCase(refererDomainInfo.RegistrableDomain)
-            ? referringUri
-            : null;
+        return request.GetAbsoluteBaseUri().IsBaseOf(referringUri) ? referringUri : null;
     }
 
     public static bool TryGetSameHostReferrer(this HttpRequest request, out Uri? referringUri)
@@ -142,11 +129,11 @@ public static class HttpRequestExtensions
     }
 
     /// <summary>
-    /// Returns default if the referrer is different to the host.
+    /// Returns the same-host referrer or a URI constructed from the default path.
     /// </summary>
-    public static Uri? GetSameHostReferrerOrDefault(this HttpRequest request, bool allowSubDomains = false, string? defaultReferrer = null)
+    public static Uri? GetSameHostReferrerOrDefault(this HttpRequest request, string? defaultReferrer = null)
     {
-        return request.GetSameHostReferrer(allowSubDomains) ?? (defaultReferrer != null ? new UriBuilder()
+        return request.GetSameHostReferrer() ?? (defaultReferrer != null ? new UriBuilder()
         {
             Path = defaultReferrer,
             Scheme = request.Scheme,
@@ -207,7 +194,7 @@ public static class HttpRequestExtensions
             }
         }
 
-        if (clientIp != null && IPAddress.TryParse(clientIp, out var ipAddress))
+        if (IPAddress.TryParse(clientIp, out var ipAddress))
             return ipAddress;
 
         return request.HttpContext.Connection.RemoteIpAddress;
@@ -265,32 +252,6 @@ public static class HttpRequestExtensions
     public static HttpRequest AsForwarded(this HttpRequest request)
     {
         return new ForwardedHttpRequest(request);
-    }
-
-    /// <summary>
-    /// Request-caches Nager.PublicPrefix.DomainParser.
-    /// </summary>
-    public static DomainInfo? GetDomainInfo(this HttpRequest request)
-    {
-        const string domainInfoKey = "Digbyswift.Core.Http.DomainInfo";
-
-        if (request.HttpContext == null)
-            return GetDomainInfoImpl(request);
-
-        if (request.HttpContext.Items[domainInfoKey] is DomainInfo cachedDomainInfo)
-            return cachedDomainInfo;
-
-        var domainInfo = GetDomainInfoImpl(request);
-        request.HttpContext.Items[domainInfoKey] = domainInfo;
-
-        return domainInfo;
-    }
-
-    private static DomainInfo? GetDomainInfoImpl(HttpRequest request)
-    {
-        using var ruleProvider = new SimpleHttpRuleProvider();
-        var domainParser = new DomainParser(ruleProvider);
-        return domainParser.Parse(request.GetAbsoluteBaseUri());
     }
 
     #region Path
@@ -364,56 +325,20 @@ public static class HttpRequestExtensions
             throw new ArgumentNullException(nameof(value));
 #endif
 
-        var path = request.PathBase.Add(request.Path).ToUriComponent();
-        var queryString = request.QueryString;
-        var query = queryString.ToUriComponent();
-        var replacement = QueryString.Create(key, value.ToString() ?? String.Empty);
-        if (query.Length <= 1)
-            return String.Concat(path, replacement.Value);
-
-        // Keep the original encoding of parameters that do not match.
-        var parameters = new List<string>(query[1..].Split('&'));
-        var removed = parameters.RemoveAll(parameter =>
-        {
-            var separator = parameter.IndexOf('=');
-            var name = separator < 0 ? parameter : parameter[..separator];
-            return parameter.Length > 0 && String.Equals(WebUtility.UrlDecode(name), key, StringComparison.OrdinalIgnoreCase);
-        });
-
-        if (removed == 0)
-            return String.Concat(path, queryString.Add(replacement).ToUriComponent());
-
-        return parameters.Count == 0
-            ? String.Concat(path, replacement.Value)
-            : String.Concat(path, replacement.Value, "&", String.Join('&', parameters));
+        return SetQueryValue(request, key, value, addIfMissing: true);
     }
 
+    /// <summary>
+    /// Returns the encoded request path and query with all values of an existing key replaced.
+    /// </summary>
     public static string PathAndQueryReplaceValueOfKey(this HttpRequest request, string replaceKey, object value)
     {
-        if (!request.QueryString.HasValue)
-            return request.Path;
-
-        var newQueryString = HttpUtility.ParseQueryString(request.QueryString.ToString());
-
-#if NETSTANDARD2_1
-        if (newQueryString.AllKeys.WhereNotNull().ContainsIgnoreCase(replaceKey))
-#else
-        if (newQueryString.AllKeys.WhereNotNull().Cast<string>().ContainsIgnoreCase(replaceKey))
-#endif
-        {
-            // Removes the key if exists
-            newQueryString.Remove(replaceKey);
-
-            return newQueryString.Count > 0
-                ? $"{request.Path}?{replaceKey}={value}&{newQueryString}"
-                : $"{request.Path}?{replaceKey}={value}";
-        }
-
-        return newQueryString.Count > 0
-            ? $"{request.Path}?{newQueryString}"
-            : request.Path;
+        return SetQueryValue(request, replaceKey, value, addIfMissing: false);
     }
 
+    /// <summary>
+    /// Returns the encoded request path and query with all values of the specified key removed.
+    /// </summary>
     public static string PathAndQueryWithoutKey(this HttpRequest request, string excludeKey)
     {
 #if NET8_0_OR_GREATER
@@ -425,51 +350,28 @@ public static class HttpRequestExtensions
         if (String.IsNullOrWhiteSpace(excludeKey))
             throw new ArgumentEmptyException(nameof(excludeKey));
 
-        if (!request.Query.ContainsKey(excludeKey))
-        {
-            return request.QueryString.HasValue
-                ? $"{request.Path}{request.QueryString}"
-                : request.Path;
-        }
-
-        // this gets all the query string key value pairs as a collection
-        var newQueryString = HttpUtility.ParseQueryString(request.QueryString.ToString());
-#if NETSTANDARD2_1
-        if (!newQueryString.AllKeys.WhereNotNull().ContainsIgnoreCase(excludeKey))
-#else
-        if (!newQueryString.AllKeys.WhereNotNull().Cast<string>().ContainsIgnoreCase(excludeKey))
-#endif
-            return request.Path;
-
-        // this removes the key if exists
-        newQueryString.Remove(excludeKey);
-
-        return newQueryString.Count > 0
-            ? $"{request.Path}?{newQueryString}"
-            : request.Path;
+        var query = RemoveQueryParameters(request.QueryString, name => String.Equals(name, excludeKey, StringComparison.OrdinalIgnoreCase), out _);
+        return String.Concat(GetEncodedPath(request), query.ToUriComponent());
     }
 
+    /// <summary>
+    /// Returns the encoded request path and query with all values of the specified keys removed.
+    /// </summary>
     public static string PathAndQueryWithoutKeys(this HttpRequest request, params string[] excludeKeys)
     {
-        if (excludeKeys.Length == 0)
+        var query = request.QueryString;
+        if (excludeKeys.Length > 0)
         {
-            return request.QueryString.HasValue
-                ? $"{request.Path}{request.QueryString}"
-                : request.Path;
+            var keys = new HashSet<string>(excludeKeys, StringComparer.OrdinalIgnoreCase);
+            query = RemoveQueryParameters(query, keys.Contains, out _);
         }
 
-        // this gets all the query string key value pairs as a collection
-        var newQueryString = HttpUtility.ParseQueryString(request.QueryString.ToString());
-        foreach (var key in excludeKeys)
-        {
-            newQueryString.Remove(key);
-        }
-
-        return newQueryString.Count > 0
-            ? $"{request.Path}?{newQueryString}"
-            : request.Path;
+        return String.Concat(GetEncodedPath(request), query.ToUriComponent());
     }
 
+    /// <summary>
+    /// Returns only the named query parameter, using the default value when the key is missing.
+    /// </summary>
     public static string PathAndQueryWithOnlyKey(this HttpRequest request, string key, string? defaultValue)
     {
 #if NET8_0_OR_GREATER
@@ -481,6 +383,19 @@ public static class HttpRequestExtensions
         if (String.IsNullOrWhiteSpace(key))
             throw new ArgumentEmptyException(nameof(key));
 
+        return GetEncodedQueryForKey(request, key, defaultValue);
+    }
+
+    /// <summary>
+    /// Returns only the named query parameter, using the default value when the key is missing.
+    /// </summary>
+    public static string PathAndQueryKeyOnly(this HttpRequest request, string key, string? defaultValue)
+    {
+        return GetEncodedQueryForKey(request, key, defaultValue);
+    }
+
+    private static string GetEncodedQueryForKey(HttpRequest request, string key, string? defaultValue)
+    {
         if (request.Query.TryGetValue(key, out var value))
             return QueryString.Create(value.Select(item => new KeyValuePair<string, string>(key, item ?? String.Empty))).ToUriComponent();
 
@@ -489,15 +404,54 @@ public static class HttpRequestExtensions
             : String.Empty;
     }
 
-    public static string PathAndQueryKeyOnly(this HttpRequest request, string key, string? defaultValue)
+    private static string SetQueryValue(HttpRequest request, string key, object? value, bool addIfMissing)
     {
-        if (request.Query.TryGetValue(key, out var value))
-            return $"?{key}={value}";
+        var query = RemoveQueryParameters(request.QueryString, name => String.Equals(name, key, StringComparison.OrdinalIgnoreCase), out var removed);
+        if (removed || addIfMissing)
+        {
+            var replacement = QueryString.Create(key, value?.ToString() ?? String.Empty);
+            query = removed ? replacement.Add(query) : query.Add(replacement);
+        }
 
-        return !String.IsNullOrWhiteSpace(defaultValue)
-            ? $"?{key}={defaultValue}"
-            : String.Empty;
+        return String.Concat(GetEncodedPath(request), query.ToUriComponent());
+    }
+
+    private static QueryString RemoveQueryParameters(QueryString query, Predicate<string> matchesKey, out bool removed)
+    {
+        var encoded = query.ToUriComponent();
+        removed = false;
+        if (encoded.Length <= 1)
+            return query;
+
+        // Decode only names for comparison so untouched parameters keep their original order and encoding.
+        var parameters = new List<string>(encoded[1..].Split('&'));
+        removed = parameters.RemoveAll(parameter =>
+        {
+            if (parameter.Length == 0)
+                return false;
+
+            var separator = parameter.IndexOf('=');
+            var name = separator < 0 ? parameter : parameter[..separator];
+            return matchesKey(WebUtility.UrlDecode(name));
+        }) > 0;
+
+        if (!removed)
+            return query;
+
+        return parameters.Count == 0
+            ? QueryString.Empty
+            : new QueryString(String.Concat("?", String.Join('&', parameters)));
     }
 
     #endregion
+
+    private static string GetAbsoluteAuthority(HttpRequest request)
+    {
+        return String.Concat(request.Scheme, Uri.SchemeDelimiter, request.Host.ToUriComponent());
+    }
+
+    private static string GetEncodedPath(HttpRequest request)
+    {
+        return request.PathBase.Add(request.Path).ToUriComponent();
+    }
 }

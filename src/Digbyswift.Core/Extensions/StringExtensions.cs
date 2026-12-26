@@ -50,9 +50,6 @@ public static class StringExtensions
 #else
     public static string Coalesce(this string? value, string fallback)
     {
-        if (value == null)
-            return fallback;
-
         return String.IsNullOrWhiteSpace(value) ? fallback : value;
     }
 
@@ -92,7 +89,7 @@ public static class StringExtensions
 
     public static string Truncate(this string value, int length, string suffix)
     {
-#if NET7_0_OR_GREATER // API Change with .NET 7
+#if NET8_0_OR_GREATER
         ArgumentOutOfRangeException.ThrowIfLessThan(length, 0);
 #else
         if (length < NumericConstants.Zero)
@@ -115,7 +112,7 @@ public static class StringExtensions
 
     public static string TruncateAtWord(this string input, int length, string suffix)
     {
-#if NET7_0_OR_GREATER // API Change with .NET 7
+#if NET8_0_OR_GREATER
         ArgumentOutOfRangeException.ThrowIfLessThan(length, 0);
 #else
         if (length < NumericConstants.Zero)
@@ -381,7 +378,7 @@ public static class StringExtensions
         if (value == null)
             return null;
 #endif
-#if NET7_0_OR_GREATER // API Change with .NET 7
+#if NET8_0_OR_GREATER
         ArgumentOutOfRangeException.ThrowIfLessThan(minimumOccurrences, 1, nameof(minimumOccurrences));
 #else
         if (minimumOccurrences < NumericConstants.One)
@@ -475,7 +472,7 @@ public static class StringExtensions
         if (value == null)
             throw new ArgumentNullException(nameof(value));
 #endif
-#if NET7_0_OR_GREATER // API Change with .NET 7
+#if NET8_0_OR_GREATER
         ArgumentOutOfRangeException.ThrowIfLessThan(numberOfVisibleCharacter, 0, nameof(numberOfVisibleCharacter));
 #else
         if (numberOfVisibleCharacter < NumericConstants.Zero)
@@ -504,7 +501,7 @@ public static class StringExtensions
         if (value == null)
             throw new ArgumentNullException(nameof(value));
 #endif
-#if NET7_0_OR_GREATER // API Change with .NET 7
+#if NET8_0_OR_GREATER
         ArgumentOutOfRangeException.ThrowIfLessThan(numberOfVisibleCharacter, 0, nameof(numberOfVisibleCharacter));
 #else
         if (numberOfVisibleCharacter < NumericConstants.Zero)

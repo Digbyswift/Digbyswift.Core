@@ -25,6 +25,8 @@ namespace Digbyswift.Core.Patterns.Spec;
 /// <typeparam name="T">The type upon which to base the test.</typeparam>
 public interface ISpecification<in T>
 {
-    /// <summary>Determines whether the supplied object satisfies the specification.</summary>
+    /// <summary>
+    /// Determines whether the supplied object satisfies the specification.
+    /// </summary>
     bool IsSatisfiedBy(T obj);
 }

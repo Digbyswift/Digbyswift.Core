@@ -1,6 +1,5 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Digbyswift.Core.Constants;
-using Digbyswift.Core.Models;
 
 namespace Digbyswift.Core.Extensions;
 
@@ -16,23 +15,25 @@ public static class DateTimeExtensions
         return value.ToString("s");
     }
 
+    /// <summary>
+    /// Returns whole seconds since the Unix epoch, rounding down.
+    /// </summary>
+    /// <param name="value">A local value is converted to UTC. An unspecified value is interpreted as UTC.</param>
+    /// <returns>The number of whole seconds since 1970-01-01 at midnight UTC.</returns>
     public static long ToUnixTimeSeconds(this DateTime value)
     {
-#if NET5_0_OR_GREATER // API Change with .NET 5
-        return (long)value.Subtract(DateTime.UnixEpoch).TotalSeconds;
-#else
-        return (long)value.Subtract(new DateTime(1970, 1, 1, 0, 0, 0, value.Kind)).TotalSeconds;
-#endif
+        var utcValue = value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : value;
+        return new DateTimeOffset(utcValue, TimeSpan.Zero).ToUnixTimeSeconds();
     }
 
     public static int DaysUntil(this DateTime value)
     {
-        return (value - SystemTime.LocalNow.Date).Days;
+        return (value - DateTime.Today).Days;
     }
 
     public static int AgeNextBirthday(this DateTime dob)
     {
-        var today = SystemTime.LocalToday;
+        var today = DateTime.Today;
         if (dob > today)
             return NumericConstants.Zero;
 
@@ -41,7 +42,7 @@ public static class DateTimeExtensions
 
     public static int Age(this DateTime dob)
     {
-        var today = SystemTime.LocalToday;
+        var today = DateTime.Today;
         if (dob > today)
             return NumericConstants.Zero;
 

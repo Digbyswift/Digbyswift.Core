@@ -1,4 +1,4 @@
-﻿#pragma warning disable SA1202
+#pragma warning disable SA1202
 
 using System.Collections;
 using System.Text;
@@ -96,7 +96,7 @@ public static class EnumerableExtensions
         if (sequence == null)
             throw new ArgumentNullException(nameof(sequence));
 
-        return sequence.Any() ? sequence.Min() : default(T);
+        return sequence.DefaultIfEmpty().Min();
     }
 
     public static T MaxOrDefault<T>(this IEnumerable<T> sequence)
@@ -104,25 +104,17 @@ public static class EnumerableExtensions
         if (sequence == null)
             throw new ArgumentNullException(nameof(sequence));
 
-        return sequence.Any() ? sequence.Max() : default(T);
+        return sequence.DefaultIfEmpty().Max();
     }
 #else
     public static T? MinOrDefault<T>(this IEnumerable<T> source)
     {
-#if NET48
-        if (source == null)
-            throw new ArgumentNullException(nameof(source));
-#endif
-        return source.Any() ? source.Min() : default(T);
+        return source.DefaultIfEmpty().Min();
     }
 
     public static T? MaxOrDefault<T>(this IEnumerable<T> source)
     {
-#if NET48
-        if (source == null)
-            throw new ArgumentNullException(nameof(source));
-#endif
-        return source.Any() ? source.Max() : default(T);
+        return source.DefaultIfEmpty().Max();
     }
 #endif
 

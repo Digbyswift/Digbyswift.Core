@@ -1,7 +1,6 @@
-﻿using System;
+using System;
 using Digbyswift.Core.Comparisons;
 using Digbyswift.Core.Extensions;
-using Digbyswift.Core.Models;
 using NUnit.Framework;
 
 namespace Digbyswift.Core.Tests.Comparisons;
@@ -41,7 +40,7 @@ public class DateTimeComparerTests
     {
         // Arrange
         var sut = new DateTimeComparer(precision);
-        var now = SystemTime.UtcNow;
+        var now = new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
         // Act
         var result = sut.Compare(now, now);

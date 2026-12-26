@@ -10,8 +10,9 @@ namespace Digbyswift.Core.Tests.Http.Extensions.HttpRequests.PathExtensions;
 [TestFixture]
 public class PathAndQueryWithOnlyKeyTests
 {
-    [Test]
-    public void PathAndQueryWithOnlyKey_EncodesRepeatedValues_WhenKeyExists()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PathAndQueryWithOnlyKey_EncodesRepeatedValues_WhenKeyExists(bool useLegacyMethod)
     {
         var request = Substitute.For<HttpRequest>();
         var query = Substitute.For<IQueryCollection>();
@@ -22,7 +23,9 @@ public class PathAndQueryWithOnlyKeyTests
         });
         request.Query = query;
 
-        var result = request.PathAndQueryWithOnlyKey("key", "fallback");
+        var result = useLegacyMethod
+            ? request.PathAndQueryKeyOnly("key", "fallback")
+            : request.PathAndQueryWithOnlyKey("key", "fallback");
 
         Assert.That(result, Is.EqualTo("?key=a%26b&key=x%3Dy"));
     }

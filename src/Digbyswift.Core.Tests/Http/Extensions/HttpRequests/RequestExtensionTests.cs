@@ -1,4 +1,4 @@
-﻿using Digbyswift.Core.Http.Extensions;
+using Digbyswift.Core.Http.Extensions;
 using Digbyswift.Extensions.Http.Tests.MockObjects;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Primitives;
@@ -23,6 +23,51 @@ public class RequestExtensionTests
         _sut.Scheme = "http";
         _sut.Host = new HostString("localhost");
         _sut.Headers.Returns(new MockHeaderCollection());
+    }
+
+    [Test]
+    public void GetAbsoluteUrl_PreservesPortAndEncoding_WhenRequestHasPathBase()
+    {
+        // Arrange
+        _sut.Scheme = "https";
+        _sut.Host = new HostString("[::1]", 8443);
+        _sut.PathBase = new PathString("/my app");
+        _sut.Path = new PathString("/item #1");
+        _sut.QueryString = new QueryString("?q=a%2Bb");
+        const string expected = "https://[::1]:8443/my%20app/item%20%231?q=a%2Bb";
+
+        // Act
+        var url = _sut.GetAbsoluteUrl();
+        var uri = _sut.GetAbsoluteUri();
+
+        // Assert
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(url, Is.EqualTo(expected));
+            Assert.That(uri.AbsoluteUri, Is.EqualTo(expected));
+        }
+    }
+
+    [Test]
+    public void GetAbsoluteBaseUrl_ReturnsOriginWithPort_WhenRequestHasPathBase()
+    {
+        // Arrange
+        _sut.Host = new HostString("example.com", 8080);
+        _sut.PathBase = new PathString("/app");
+        _sut.Path = new PathString("/page");
+        _sut.QueryString = new QueryString("?key=value");
+        const string expected = "http://example.com:8080/";
+
+        // Act
+        var url = _sut.GetAbsoluteBaseUrl();
+        var uri = _sut.GetAbsoluteBaseUri();
+
+        // Assert
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(url, Is.EqualTo(expected));
+            Assert.That(uri.AbsoluteUri, Is.EqualTo(expected));
+        }
     }
 
     #region PathHasExtension
@@ -185,4 +230,35 @@ public class RequestExtensionTests
     }
 
     #endregion
+
+    [TestCase("http://example.com/page", true)]
+    [TestCase("http://shop.example.com/page", false)]
+    [TestCase("http://example.com:8080/page", false)]
+    public void GetSameHostReferrer_ReturnsUriOnlyForRequestOrigin_WhenReferrerIsAbsolute(string value, bool matches)
+    {
+        // Arrange
+        _sut.Host = new HostString("example.com");
+        _sut.Headers.Add(HeaderNames.Referer, new StringValues(value));
+        var expected = matches ? new Uri(value) : null;
+
+        // Act
+        var referrer = _sut.GetSameHostReferrer();
+
+        // Assert
+        Assert.That(referrer, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void GetSameHostReferrerOrDefault_ReturnsFallback_WhenReferrerIsFromSubdomain()
+    {
+        // Arrange
+        _sut.Host = new HostString("example.com");
+        _sut.Headers.Add(HeaderNames.Referer, new StringValues("http://shop.example.com/page"));
+
+        // Act
+        var referrer = _sut.GetSameHostReferrerOrDefault("/fallback");
+
+        // Assert
+        Assert.That(referrer, Is.EqualTo(new Uri("http://example.com/fallback")));
+    }
 }

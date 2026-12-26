@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Net.Http;
 using Digbyswift.Core.Http.Extensions;
 using Microsoft.AspNetCore.Http;
@@ -21,6 +21,39 @@ public class PathAndQueryPathExtensionTests
         _sut.Method = HttpMethod.Get.Method;
         _sut.Scheme = "http";
         _sut.Host = new HostString("localhost");
+    }
+
+    [Test]
+    public void PathAndQueryReplaceValueOfKey_EncodesReplacement_WhenKeyHasRepeatedValues()
+    {
+        // Arrange
+        _sut.PathBase = new PathString("/my app");
+        _sut.Path = new PathString("/items");
+        _sut.QueryString = new QueryString("?keep=a+b&x%26y=old&X%26Y=older&keep=%2f&flag");
+
+        // Act
+        var result = _sut.PathAndQueryReplaceValueOfKey("x&y", "a&b=#");
+
+        // Assert
+        Assert.That(result, Is.EqualTo("/my%20app/items?x%26y=a%26b%3D%23&keep=a+b&keep=%2f&flag"));
+    }
+
+    [TestCase(false, "/app/items?keep=a+b&other=1&keep=%2f&flag")]
+    [TestCase(true, "/app/items?keep=a+b&keep=%2f&flag")]
+    public void PathAndQueryWithoutKeys_PreservesEncodingAndPathBase_WhenRemovingMatches(bool removeMultipleKeys, string expected)
+    {
+        // Arrange
+        _sut.PathBase = new PathString("/app");
+        _sut.Path = new PathString("/items");
+        _sut.QueryString = new QueryString("?keep=a+b&KEY=first&other=1&%6bey=second&keep=%2f&flag");
+
+        // Act
+        var result = removeMultipleKeys
+            ? _sut.PathAndQueryWithoutKeys("key", "other")
+            : _sut.PathAndQueryWithoutKey("key");
+
+        // Assert
+        Assert.That(result, Is.EqualTo(expected));
     }
 
     #region PathAndQueryReplaceValueOfKey

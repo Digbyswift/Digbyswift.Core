@@ -1,6 +1,4 @@
 using Digbyswift.Core.Constants;
-using Nager.PublicSuffix;
-using Nager.PublicSuffix.RuleProviders;
 
 namespace Digbyswift.Core.Http.Extensions;
 
@@ -41,15 +39,5 @@ public static class UriExtensions
         return uri.IsAbsoluteUri
             ? uri.ToBareUri().AbsoluteUri
             : uri.ToBareUri().PathAndQuery;
-    }
-
-    public static DomainInfo? GetDomainInfo(this Uri uri)
-    {
-        if (!uri.IsAbsoluteUri)
-            throw new ArgumentException("Uri must be absolute", nameof(uri));
-
-        using var ruleProvider = new SimpleHttpRuleProvider();
-        var domainParser = new DomainParser(ruleProvider);
-        return domainParser.Parse(uri);
     }
 }

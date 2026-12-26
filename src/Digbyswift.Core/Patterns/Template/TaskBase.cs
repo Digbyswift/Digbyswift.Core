@@ -1,37 +1,66 @@
 namespace Digbyswift.Core.Patterns.Template;
 
-/// <summary>Defines the lifecycle of a task with overridable execution hooks.</summary>
+/// <summary>
+/// Defines the lifecycle of a task with overridable execution hooks.
+/// </summary>
 public abstract class TaskBase
 {
-    /// <summary>Runs the task lifecycle in order.</summary>
+    /// <summary>
+    /// Runs the task lifecycle and reports failures once after teardown.
+    /// </summary>
     public void Run()
     {
+        var failure = default(Exception);
+
         try
         {
             Setup();
             Process();
-            Teardown();
         }
         catch (Exception ex)
         {
-            HandleError(ex);
+            failure = ex;
+        }
+        finally
+        {
+            try
+            {
+                Teardown();
+            }
+            catch (Exception ex)
+            {
+                failure = failure is null ? ex : new AggregateException(failure, ex);
+            }
+        }
+
+        if (failure is not null)
+        {
+            HandleError(failure);
         }
     }
 
-    /// <summary>Performs setup before processing.</summary>
+    /// <summary>
+    /// Performs setup before processing.
+    /// </summary>
     protected virtual void Setup()
     {
     }
 
-    /// <summary>Performs the main task processing.</summary>
+    /// <summary>
+    /// Performs the main task processing.
+    /// </summary>
     protected abstract void Process();
 
-    /// <summary>Performs teardown following successful processing.</summary>
+    /// <summary>
+    /// Performs cleanup at the end of each run, including after incomplete setup or failed processing.
+    /// </summary>
     protected virtual void Teardown()
     {
     }
 
-    /// <summary>Handles an error raised during task execution.</summary>
+    /// <summary>
+    /// Handles a failed run. Receives an aggregate when execution and teardown both fail.
+    /// </summary>
     protected virtual void HandleError(Exception ex)
     {
     }

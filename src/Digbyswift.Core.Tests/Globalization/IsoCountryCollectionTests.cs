@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using System.Collections;
+using System.Collections.Generic;
 using Digbyswift.Core.Globalization;
 using NUnit.Framework;
 
@@ -21,9 +22,16 @@ public class IsoCountryCollectionTests
     }
 
     [Test]
-    public void Items_IsReadonly()
+    public void Items_RejectsMutableCollectionCasts_WhenAccessedByCaller()
     {
+        // Arrange
+        var items = IsoCountryCollection.Items;
+
         // Assert
-        Assert.That(IsoCountryCollection.Items, Is.InstanceOf<IReadOnlyCollection<IsoCountry>>());
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(items, Is.Not.InstanceOf<ICollection<IsoCountry>>());
+            Assert.That(items, Is.Not.InstanceOf<IList>());
+        }
     }
 }

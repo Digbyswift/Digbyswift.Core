@@ -1,6 +1,9 @@
 namespace Digbyswift.Core.Patterns.Pipelines;
 
-/// <summary>Defines an asynchronous processing step in a pipeline.</summary>
+/// <summary>
+/// Defines an asynchronous processing step in a pipeline.
+/// </summary>
+/// <typeparam name="T">The type of context passed to the step.</typeparam>
 public interface IStep<T> where T : PipelineContextBase
 {
     /// <summary>

@@ -1,6 +1,8 @@
 namespace Digbyswift.Core.Patterns.Pipelines;
 
-/// <summary>Describes the current state of a pipeline.</summary>
+/// <summary>
+/// Describes the current state of a pipeline.
+/// </summary>
 public enum PipelineStatus
 {
     /// <summary>

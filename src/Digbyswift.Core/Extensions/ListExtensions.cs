@@ -1,4 +1,4 @@
-﻿namespace Digbyswift.Core.Extensions;
+namespace Digbyswift.Core.Extensions;
 
 public static class ListExtensions
 {
@@ -16,7 +16,7 @@ public static class ListExtensions
         if (source == null)
             throw new ArgumentNullException(nameof(source));
 #endif
-#if NET7_0_OR_GREATER // API Change with .NET 7
+#if NET8_0_OR_GREATER
         ArgumentOutOfRangeException.ThrowIfLessThan(source.Count, toSize, nameof(source));
 #else
         if (source.Count < toSize)

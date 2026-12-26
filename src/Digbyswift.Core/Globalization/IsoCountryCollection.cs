@@ -1,11 +1,14 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections;
 
 namespace Digbyswift.Core.Globalization;
 
 public static class IsoCountryCollection
 {
-    public static IReadOnlyCollection<IsoCountry> Items { get; } = new Collection<IsoCountry>
-    {
+    /// <summary>
+    /// Gets the immutable catalog of ISO countries.
+    /// </summary>
+    public static IReadOnlyCollection<IsoCountry> Items { get; } = new CountryCatalog(
+    [
         new("Afghanistan", "AF", "AFG", 4),
         new("Åland Islands", "AX", "ALA", 248),
         new("Albania", "AL", "ALB", 8),
@@ -255,5 +258,14 @@ public static class IsoCountryCollection
         new("Yemen", "YE", "YEM", 887),
         new("Zambia", "ZM", "ZMB", 894),
         new("Zimbabwe", "ZW", "ZWE", 716)
-    };
+    ]);
+
+    private sealed class CountryCatalog(IsoCountry[] countries) : IReadOnlyCollection<IsoCountry>
+    {
+        public int Count => countries.Length;
+
+        public IEnumerator<IsoCountry> GetEnumerator() => ((IEnumerable<IsoCountry>)countries).GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 }
